@@ -33,12 +33,9 @@ bin/
 
 .gradle/
 build/
-.gradle/
-build/
 
 planner.properties*
 src/*.pre-migration
 
 .idea/
 *.iml
-out/
