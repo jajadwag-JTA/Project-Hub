@@ -339,31 +339,104 @@ export default function WellnessSection({
             </p>
             <button
               type="button"
-              onClick={() => setShowJournal(!showJournal)}
+              onClick={() => { const open = !showJournal; setShowJournal(open); if (open) setTimeout(() => document.getElementById("journal-form")?.scrollIntoView({ behavior: "smooth", block: "center" }), 80); }}
               className="mt-6 inline-flex items-center gap-2 rounded-full border border-[#D6BD91] bg-white/80 px-5 py-3 text-sm font-semibold text-[#7A6342] shadow-sm transition hover:bg-white"
             >
               <BookHeart size={16} />
               Write in journal
             </button>
           </div>
-          <div className="flex items-center gap-5 rounded-[24px] border border-white/70 bg-white/60 p-5 backdrop-blur">
-            <div className="relative h-32 w-32">
-              <svg viewBox="0 0 120 120" className="h-32 w-32 -rotate-90">
-                <circle cx="60" cy="60" r="52" fill="none" stroke="#EADFD2" strokeWidth="10" />
-                <circle cx="60" cy="60" r="52" fill="none" stroke="#A4AD91" strokeWidth="10" strokeLinecap="round" strokeDasharray={ringC} strokeDashoffset={ringC * (1 - score / 100)} />
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-3xl font-semibold text-[#4F443C]">{hasData ? score : "--"}</span>
-                <span className="text-[11px] font-medium text-[#88796D]">{scoreLabel}</span>
-              </div>
-            </div>
-            <div className="space-y-1.5 text-xs text-[#7A6D62]">
-              <p className="font-semibold text-[#5A4E45]">Wellness score</p>
-              <p>{trendPeriod === "week" ? "Past 7 days" : "This month"}</p>
-              <p className="max-w-[140px] text-[11px] text-[#A0958A]">From your energy, sleep and water check-ins.</p>
-            </div>
-          </div>
         </div>
+      </div>
+
+      <div className="space-y-4">
+        <div>
+          <h2 className="font-serif text-2xl font-medium text-[#4F443C]">Self-care routines</h2>
+          <p className="mt-1 text-sm text-[#8F8378]">Small daily rituals. Tick them off as you go; they are saved with today&apos;s check-in.</p>
+        </div>
+        <div className="grid gap-5 lg:grid-cols-3">
+            {routineCards.map((card) => {
+              const items = routines[card.key] ?? [];
+              const done = items.filter((item) => selfCare.includes(item)).length;
+              return (
+                <div key={card.key} className={`rounded-[28px] border p-5 shadow-sm ${card.shell}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className={`flex items-center gap-2 font-serif text-xl font-semibold ${card.head}`}>
+                      <card.Icon size={20} />
+                      {card.title}
+                    </h3>
+                    <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-[#6B5E53]">{done}/{items.length}</span>
+                  </div>
+
+                  <div className="mt-4 space-y-2.5">
+                    {items.map((item) => {
+                      const selected = selfCare.includes(item);
+                      return (
+                        <div key={item} className="flex items-center gap-2 rounded-2xl bg-white/70 px-4 py-3">
+                          <button
+                            type="button"
+                            onClick={() => toggleSelfCare(item)}
+                            aria-pressed={selected}
+                            className="flex flex-1 items-center gap-3 text-left text-sm text-[#5A4E45]"
+                          >
+                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs ${selected ? `${card.box} text-white` : "border-[#CFC3B5] bg-white text-transparent"}`}>{"\u2713"}</span>
+                            <span className={selected ? "text-[#9A8E83] line-through" : ""}>{item}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeRoutineItem(card.key, item)}
+                            aria-label={`Remove ${item}`}
+                            className="rounded-full p-1.5 text-[#B3A89C] transition hover:bg-white hover:text-[#B88982]"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {addingTo === card.key ? (
+                    <div className="mt-3 flex gap-2">
+                      <input
+                        autoFocus
+                        value={draft}
+                        onChange={(event) => setDraft(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            addRoutineItem(card.key);
+                          }
+                          if (event.key === "Escape") {
+                            setAddingTo(null);
+                            setDraft("");
+                          }
+                        }}
+                        placeholder="New item"
+                        className={inputCls}
+                      />
+                      <button type="button" onClick={() => addRoutineItem(card.key)} className="rounded-xl bg-[#A4AD91] px-4 text-sm font-semibold text-white">Add</button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => { setAddingTo(card.key); setDraft(""); }}
+                      className="mt-3 w-full rounded-2xl border border-dashed border-[#D6BD91] bg-[#F3E8D6]/70 py-3 text-sm font-medium text-[#7A6342] transition hover:bg-[#F3E8D6]"
+                    >
+                      + Add Item
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => resetRoutine(card.key)}
+                    className="mt-2.5 w-full rounded-2xl bg-white/90 py-3 text-xs font-medium text-[#7A6D62] transition hover:bg-white"
+                  >
+                    {"\u21BB"} Reset for new day
+                  </button>
+                </div>
+              );
+            })}
+          </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -472,6 +545,82 @@ export default function WellnessSection({
         })()}
       </div>
 
+      <div className={`${cardCls} p-5 sm:p-7`}>
+        <div className="flex items-center gap-2 text-[#B08F5E]">
+          <Activity size={17} />
+          <span className="text-xs font-bold uppercase tracking-[0.18em]">This week</span>
+        </div>
+        <h2 className="mt-2 font-serif text-2xl font-medium text-[#4F443C]">Sleep and movement</h2>
+        <p className="mt-1 text-sm text-[#8F8378]">Monday to Sunday, from your saved check-ins.</p>
+
+        {(() => {
+          const now = new Date();
+          const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + 6) % 7));
+          const days = Array.from({ length: 7 }, (_, d) => {
+            const day = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + d);
+            const key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+            const entry = entries.find((item) => item.date === key);
+            return {
+              label: day.toLocaleDateString("en", { weekday: "short" }),
+              sleep: entry ? entry.sleepHours : null,
+              move: entry ? (entry.activityMinutes ?? 0) : null,
+            };
+          });
+          const sleepMax = Math.max(10, ...days.map((d) => d.sleep ?? 0));
+          const moveMax = Math.max(60, ...days.map((d) => d.move ?? 0));
+          const W = 300, H = 140, padX = 20, padY = 14;
+          const x = (i: number) => padX + (i * (W - padX * 2)) / 6;
+          const y = (v: number) => H - padY - (v / sleepMax) * (H - padY * 2);
+          const pts = days.map((d, i) => (d.sleep === null ? null : { x: x(i), y: y(d.sleep), v: d.sleep }));
+          const segments: string[] = [];
+          let current = "";
+          pts.forEach((p) => {
+            if (p) current += `${current ? " L" : "M"}${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+            else if (current) { segments.push(current); current = ""; }
+          });
+          if (current) segments.push(current);
+          return (
+            <div className="mt-5 grid gap-5 lg:grid-cols-2">
+              <div className="rounded-2xl bg-[#F8F4EC] p-4">
+                <h3 className="text-sm font-semibold text-[#6B5E53]">Sleep (hours)</h3>
+                <svg viewBox={`0 0 ${W} ${H + 20}`} className="mt-3 w-full">
+                  {[0, 0.5, 1].map((f) => (
+                    <line key={f} x1={padX} x2={W - padX} y1={H - padY - f * (H - padY * 2)} y2={H - padY - f * (H - padY * 2)} stroke="#E4DAC9" strokeWidth="1" />
+                  ))}
+                  {segments.map((d, i) => (
+                    <path key={i} d={d} fill="none" stroke="#A4AD91" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                  ))}
+                  {pts.map((p, i) => p && (
+                    <g key={i}>
+                      <circle cx={p.x} cy={p.y} r="4.5" fill="#A4AD91" />
+                      <text x={p.x} y={p.y - 9} textAnchor="middle" fontSize="10" fill="#6B5E53">{p.v}</text>
+                    </g>
+                  ))}
+                  {days.map((d, i) => (
+                    <text key={d.label} x={x(i)} y={H + 12} textAnchor="middle" fontSize="10" fill="#8F8378">{d.label}</text>
+                  ))}
+                </svg>
+              </div>
+
+              <div className="rounded-2xl bg-[#F8F4EC] p-4">
+                <h3 className="text-sm font-semibold text-[#6B5E53]">Movement (minutes)</h3>
+                <div className="mt-3 flex h-[160px] items-end gap-2">
+                  {days.map((d) => (
+                    <div key={d.label} className="flex flex-1 flex-col items-center justify-end gap-1">
+                      <span className="text-[11px] text-[#6B5E53]">{d.move ?? ""}</span>
+                      <div className="flex h-[110px] w-full items-end rounded-t-lg bg-[#EADFD2]">
+                        <div className="w-full rounded-t-lg bg-[#D6BD91]" style={{ height: `${d.move ? (d.move / moveMax) * 100 : 0}%` }} />
+                      </div>
+                      <span className="text-[11px] text-[#8F8378]">{d.label}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
       <form onSubmit={saveCheckIn} className={`${cardCls} space-y-6 p-5 sm:p-7`}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
           <div>
@@ -537,90 +686,6 @@ export default function WellnessSection({
         </div>
 
         <div className="space-y-4">
-          <div className="grid gap-5 lg:grid-cols-3">
-            {routineCards.map((card) => {
-              const items = routines[card.key] ?? [];
-              const done = items.filter((item) => selfCare.includes(item)).length;
-              return (
-                <div key={card.key} className={`rounded-[28px] border p-5 shadow-sm ${card.shell}`}>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className={`flex items-center gap-2 font-serif text-xl font-semibold ${card.head}`}>
-                      <card.Icon size={20} />
-                      {card.title}
-                    </h3>
-                    <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold text-[#6B5E53]">{done}/{items.length}</span>
-                  </div>
-
-                  <div className="mt-4 space-y-2.5">
-                    {items.map((item) => {
-                      const selected = selfCare.includes(item);
-                      return (
-                        <div key={item} className="flex items-center gap-2 rounded-2xl bg-white/70 px-4 py-3">
-                          <button
-                            type="button"
-                            onClick={() => toggleSelfCare(item)}
-                            aria-pressed={selected}
-                            className="flex flex-1 items-center gap-3 text-left text-sm text-[#5A4E45]"
-                          >
-                            <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-xs ${selected ? `${card.box} text-white` : "border-[#CFC3B5] bg-white text-transparent"}`}>{"\u2713"}</span>
-                            <span className={selected ? "text-[#9A8E83] line-through" : ""}>{item}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => removeRoutineItem(card.key, item)}
-                            aria-label={`Remove ${item}`}
-                            className="rounded-full p-1.5 text-[#B3A89C] transition hover:bg-white hover:text-[#B88982]"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  {addingTo === card.key ? (
-                    <div className="mt-3 flex gap-2">
-                      <input
-                        autoFocus
-                        value={draft}
-                        onChange={(event) => setDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            addRoutineItem(card.key);
-                          }
-                          if (event.key === "Escape") {
-                            setAddingTo(null);
-                            setDraft("");
-                          }
-                        }}
-                        placeholder="New item"
-                        className={inputCls}
-                      />
-                      <button type="button" onClick={() => addRoutineItem(card.key)} className="rounded-xl bg-[#A4AD91] px-4 text-sm font-semibold text-white">Add</button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => { setAddingTo(card.key); setDraft(""); }}
-                      className="mt-3 w-full rounded-2xl border border-dashed border-[#D6BD91] bg-[#F3E8D6]/70 py-3 text-sm font-medium text-[#7A6342] transition hover:bg-[#F3E8D6]"
-                    >
-                      + Add Item
-                    </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => resetRoutine(card.key)}
-                    className="mt-2.5 w-full rounded-2xl bg-white/90 py-3 text-xs font-medium text-[#7A6D62] transition hover:bg-white"
-                  >
-                    {"\u21BB"} Reset for new day
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-
           <div className="rounded-2xl border border-[#EFE4D8] bg-[#F8F4EC] p-4 sm:p-5">
             <h3 className="text-sm font-semibold text-[#6B5E53]">Today&apos;s progress</h3>
             <div className="mt-3 grid gap-4 sm:grid-cols-3">
@@ -739,7 +804,7 @@ export default function WellnessSection({
       </div>
 
       {showJournal && (
-        <form onSubmit={saveJournal} className={`${cardCls} space-y-4 p-5 sm:p-7`}>
+        <form id="journal-form" onSubmit={saveJournal} className={`${cardCls} space-y-4 p-5 sm:p-7`}>
           <div className="flex items-center justify-between gap-3 border-b border-[#EFE4D8] pb-4">
             <div>
               <div className="flex items-center gap-2 text-[#A4766E]">
