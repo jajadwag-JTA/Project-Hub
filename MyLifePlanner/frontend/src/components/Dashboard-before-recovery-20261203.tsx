@@ -1,0 +1,775 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  Activity, BookHeart, CalendarDays, Droplets, Heart, Leaf,
+  Moon, Pencil, Plus, Sparkles, Sun, Trash2, X,
+} from "lucide-react";
+import type { WellnessEntry, JournalEntry } from "../lib/types";
+
+type Props = {
+  entries: WellnessEntry[];
+  journalEntries: JournalEntry[];
+  onAddEntry: (entry: Omit<WellnessEntry, "id">) => void;
+  onUpdateEntry: (id: number, changes: Partial<WellnessEntry>) => void;
+  onDeleteEntry: (id: number) => void;
+  onAddJournal: (entry: Omit<JournalEntry, "id">) => void;
+  onDeleteJournal: (id: number) => void;
+};
+
+const todayKey = () => {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+const moods = [
+  { label: "Amazing", emoji: "😁" },
+  { label: "Good", emoji: "😊" },
+  { label: "Okay", emoji: "😐" },
+  { label: "Low", emoji: "😔" },
+  { label: "Difficult", emoji: "😣" },
+];
+
+const selfCareOptions = [
+  "Rested",
+  "Went for a walk",
+  "Read",
+  "Prayed or meditated",
+  "Spent time outdoors",
+  "Took a break",
+  "Connected with someone",
+];
+
+const cardStyle =
+  "rounded-2xl border border-[#EAE0D6] bg-[#FFFCF8] shadow-[0_4px_18px_rgba(87,66,48,0.035)]";
+
+const inputStyle =
+  "w-full rounded-xl border border-[#E7DDD2] bg-[#FFFEFC] px-3.5 py-3 text-sm text-[#51463E] outline-none transition placeholder:text-[#B5A99E] focus:border-[#B39A79] focus:ring-2 focus:ring-[#B39A79]/10";
+
+function average(values: number[]) {
+  return values.length
+    ? values.reduce((sum, value) => sum + value, 0) / values.length
+    : 0;
+}
+
+function displayDate(value: string) {
+  const [year, month, day] = value.split("-").map(Number);
+  return new Date(year, month - 1, day).toLocaleDateString("en", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+export default function WellnessSection({
+  entries,
+  journalEntries,
+  onAddEntry,
+  onUpdateEntry,
+  onDeleteEntry,
+  onAddJournal,
+  onDeleteJournal,
+}: Props) {
+  const today = todayKey();
+  const todayEntry = entries.find((entry) => entry.date === today);
+
+  const [date, setDate] = useState(today);
+  const [mood, setMood] = useState(todayEntry?.mood ?? "Good");
+  const [energy, setEnergy] = useState(String(todayEntry?.energy ?? 3));
+  const [sleep, setSleep] = useState(String(todayEntry?.sleepHours ?? ""));
+  const [water, setWater] = useState(String(todayEntry?.waterGlasses ?? 0));
+  const [activity, setActivity] = useState(String(todayEntry?.activityMinutes ?? 0));
+  const [notes, setNotes] = useState(todayEntry?.notes ?? "");
+  const [selfCare, setSelfCare] = useState<string[]>(todayEntry?.selfCareActivities ?? []);
+  const [showJournal, setShowJournal] = useState(false);
+  const [journalTitle, setJournalTitle] = useState("");
+  const [journalContent, setJournalContent] = useState("");
+  const [journalTags, setJournalTags] = useState("");
+  const [message, setMessage] = useState("");
+  const [trendPeriod, setTrendPeriod] = useState<"week" | "month">("week");
+
+  const periodEntries = useMemo(() => {
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+
+    if (trendPeriod === "week") {
+      start.setDate(start.getDate() - 6);
+    } else {
+      start.setDate(1);
+    }
+
+    const startKey = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+
+    return entries
+      .filter((entry) => entry.date >= startKey && entry.date <= today)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [entries, today, trendPeriod]);
+
+  const averageEnergy = average(periodEntries.map((entry) => entry.energy));
+  const averageSleep = average(periodEntries.map((entry) => entry.sleepHours));
+  const averageWater = average(periodEntries.map((entry) => entry.waterGlasses));
+  const averageActivity = average(periodEntries.map((entry) => entry.activityMinutes ?? 0));
+
+  const moodCounts = moods.map((item) => ({
+    ...item,
+    count: periodEntries.filter((entry) => entry.mood === item.label).length,
+  }));
+
+  const strongestMood = [...moodCounts].sort((a, b) => b.count - a.count)[0];
+  const maxEnergy = Math.max(5, ...periodEntries.map((entry) => entry.energy));
+  const maxSleep = Math.max(8, ...periodEntries.map((entry) => entry.sleepHours));
+  const maxWater = Math.max(8, ...periodEntries.map((entry) => entry.waterGlasses));
+
+  function saveCheckIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const sleepValue = Number(sleep);
+    const waterValue = Number(water);
+    const activityValue = Number(activity);
+    const energyValue = Number(energy);
+
+    if (
+      !Number.isFinite(sleepValue) || sleepValue < 0 || sleepValue > 24 ||
+      !Number.isFinite(waterValue) || waterValue < 0 || waterValue > 50 ||
+      !Number.isFinite(activityValue) || activityValue < 0 || activityValue > 1440 ||
+      !Number.isFinite(energyValue) || energyValue < 1 || energyValue > 5
+    ) {
+      setMessage("Please check your wellness values and try again.");
+      return;
+    }
+
+    const values = {
+      date,
+      mood,
+      energy: energyValue,
+      sleepHours: sleepValue,
+      waterGlasses: waterValue,
+      activityMinutes: activityValue,
+      selfCareActivities: selfCare,
+      notes: notes.trim(),
+    };
+
+    const existing = entries.find((entry) => entry.date === date);
+
+    if (existing) {
+      onUpdateEntry(existing.id, values);
+    } else {
+      onAddEntry(values);
+    }
+
+    setMessage("Your wellness check-in has been saved.");
+  }
+
+  function toggleSelfCare(item: string) {
+    setSelfCare((current) =>
+      current.includes(item)
+        ? current.filter((value) => value !== item)
+        : [...current, item]
+    );
+  }
+
+  function saveJournal(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!journalTitle.trim() || !journalContent.trim()) return;
+
+    onAddJournal({
+      title: journalTitle.trim(),
+      content: journalContent.trim(),
+      date: today,
+      tags: journalTags.split(",").map((tag) => tag.trim()).filter(Boolean),
+    });
+
+    setJournalTitle("");
+    setJournalContent("");
+    setJournalTags("");
+    setShowJournal(false);
+  }
+
+  function changeDate(value: string) {
+    setDate(value);
+
+    const existing = entries.find((entry) => entry.date === value);
+
+    setMood(existing?.mood ?? "Good");
+    setEnergy(String(existing?.energy ?? 3));
+    setSleep(String(existing?.sleepHours ?? ""));
+    setWater(String(existing?.waterGlasses ?? 0));
+    setActivity(String(existing?.activityMinutes ?? 0));
+    setNotes(existing?.notes ?? "");
+    setSelfCare(existing?.selfCareActivities ?? []);
+    setMessage("");
+  }
+
+  const summaryCards = [
+    {
+      label: "Check-ins",
+      value: periodEntries.length,
+      detail: trendPeriod === "week" ? "Recorded this week" : "Recorded this month",
+      icon: Heart,
+      accent: "bg-[#F5E7E3] text-[#A87570]",
+    },
+    {
+      label: "Average energy",
+      value: periodEntries.length ? `${averageEnergy.toFixed(1)} / 5` : "—",
+      detail: "Your recorded energy",
+      icon: Activity,
+      accent: "bg-[#E9EEE3] text-[#78866A]",
+    },
+    {
+      label: "Average sleep",
+      value: periodEntries.length ? `${averageSleep.toFixed(1)} hrs` : "—",
+      detail: "Hours per recorded night",
+      icon: Moon,
+      accent: "bg-[#F0EAE3] text-[#9B8064]",
+    },
+    {
+      label: "Water intake",
+      value: periodEntries.length ? `${averageWater.toFixed(1)}` : "—",
+      detail: "Average glasses per day",
+      icon: Droplets,
+      accent: "bg-[#E7EFED] text-[#6D918A]",
+    },
+  ];
+
+  return (
+    <section className="space-y-6 text-[#51463E]">
+
+      {/* Welcome */}
+      <div className="relative overflow-hidden rounded-[26px] border border-[#E9DCD0] bg-gradient-to-br from-[#F8EDE9] via-[#F8F4ED] to-[#E9EEE3] p-6 sm:p-8">
+        <div className="pointer-events-none absolute -right-8 -top-12 h-48 w-48 rounded-full border border-white/60" />
+        <div className="pointer-events-none absolute -right-2 -top-6 h-36 w-36 rounded-full border border-white/60" />
+
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-xl">
+            <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.22em] text-[#9B806D]">
+              <Sparkles size={14} />
+              A little space for yourself
+            </div>
+            <h1 className="font-serif text-3xl font-medium tracking-tight text-[#55463D] sm:text-4xl">
+              Your wellbeing, <span className="italic text-[#A77C75]">beautifully tended.</span>
+            </h1>
+            <p className="mt-3 max-w-lg text-sm leading-6 text-[#82766B]">
+              Pause, check in with yourself and notice the little things that help you feel well.
+            </p>
+            <p className="mt-4 text-xs font-medium tracking-wide text-[#8D806F]">
+              {new Date().toLocaleDateString("en", {
+                weekday: "long",
+                day: "numeric",
+                month: "long",
+                year: "numeric",
+              })}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowJournal(!showJournal)}
+            className="flex items-center gap-2 rounded-full border border-[#BDA78D] bg-[#FFFCF8]/80 px-5 py-3 text-xs font-semibold text-[#79644F] shadow-sm transition hover:bg-white"
+          >
+            <BookHeart size={15} />
+            Write in journal
+          </button>
+        </div>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {summaryCards.map((item) => (
+          <div key={item.label} className={`${cardStyle} p-4 sm:p-5`}>
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs font-medium text-[#8B7D70]">{item.label}</p>
+              <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${item.accent}`}>
+                <item.icon size={17} />
+              </span>
+            </div>
+            <p className="mt-4 text-2xl font-semibold tracking-tight text-[#51463E]">
+              {item.value}
+            </p>
+            <p className="mt-1 text-[10px] text-[#A3988D]">{item.detail}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Daily check-in */}
+      <form onSubmit={saveCheckIn} className={`${cardStyle} space-y-6 p-5 sm:p-7`}>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EEE5DC] pb-4">
+          <div>
+            <div className="flex items-center gap-2 text-[#9B806D]">
+              <Sun size={17} />
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em]">Daily ritual</span>
+            </div>
+            <h2 className="mt-2 font-serif text-2xl font-medium text-[#57483F]">
+              Daily check-in
+            </h2>
+            <p className="mt-1 text-xs text-[#9A8D81]">
+              How are you feeling today?
+            </p>
+          </div>
+
+          <label className="flex items-center gap-2 rounded-xl border border-[#EAE0D6] bg-[#FBF8F3] px-3 py-2 text-xs text-[#786B60]">
+            <CalendarDays size={15} className="text-[#A58A70]" />
+            <input
+              type="date"
+              value={date}
+              max={today}
+              onChange={(event) => changeDate(event.target.value)}
+              className="max-w-[135px] bg-transparent outline-none"
+              aria-label="Check-in date"
+            />
+          </label>
+        </div>
+
+        <div>
+          <p className="mb-3 text-xs font-semibold text-[#67584D]">How are you feeling?</p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {moods.map((item) => {
+              const selected = mood === item.label;
+
+              return (
+                <button
+                  type="button"
+                  key={item.label}
+                  onClick={() => setMood(item.label)}
+                  aria-pressed={selected}
+                  className={`rounded-2xl border px-3 py-4 text-center transition ${
+                    selected
+                      ? "border-[#C5A69A] bg-[#F7EAE6] shadow-sm"
+                      : "border-[#EEE5DC] bg-[#FFFEFC] hover:border-[#D8C8B9] hover:bg-[#FBF8F3]"
+                  }`}
+                >
+                  <span className="block text-2xl">{item.emoji}</span>
+                  <span className={`mt-2 block text-xs font-semibold ${selected ? "text-[#956D67]" : "text-[#82766B]"}`}>
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="grid gap-5 sm:grid-cols-2">
+          <label className="space-y-3 text-xs font-semibold text-[#67584D]">
+            <span className="flex items-center justify-between">
+              Energy level
+              <span className="rounded-full bg-[#EEF1E8] px-3 py-1 text-[#778468]">{energy} / 5</span>
+            </span>
+            <input
+              type="range"
+              min="1"
+              max="5"
+              value={energy}
+              onChange={(event) => setEnergy(event.target.value)}
+              className="w-full cursor-pointer accent-[#879477]"
+            />
+            <span className="flex justify-between text-[10px] font-normal text-[#A3988D]">
+              <span>Low energy</span>
+              <span>Feeling great</span>
+            </span>
+          </label>
+
+          <label className="space-y-2 text-xs font-semibold text-[#67584D]">
+            Sleep (hours)
+            <span className="relative block">
+              <Moon size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A58A70]" />
+              <input
+                type="number"
+                min="0"
+                max="24"
+                step="0.5"
+                value={sleep}
+                onChange={(event) => setSleep(event.target.value)}
+                placeholder="e.g. 7.5"
+                className={`${inputStyle} pl-9`}
+                required
+              />
+            </span>
+          </label>
+
+          <label className="space-y-2 text-xs font-semibold text-[#67584D]">
+            Water (glasses)
+            <span className="relative block">
+              <Droplets size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#78958D]" />
+              <input
+                type="number"
+                min="0"
+                max="50"
+                value={water}
+                onChange={(event) => setWater(event.target.value)}
+                className={`${inputStyle} pl-9`}
+              />
+            </span>
+          </label>
+
+          <label className="space-y-2 text-xs font-semibold text-[#67584D]">
+            Movement or exercise (minutes)
+            <span className="relative block">
+              <Activity size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#879477]" />
+              <input
+                type="number"
+                min="0"
+                max="1440"
+                value={activity}
+                onChange={(event) => setActivity(event.target.value)}
+                className={`${inputStyle} pl-9`}
+              />
+            </span>
+          </label>
+        </div>
+
+        {/* Self care */}
+        <div className="rounded-2xl border border-[#E5EBDD] bg-[#F5F7F0] p-4 sm:p-5">
+          <div className="flex items-center gap-2">
+            <Leaf size={17} className="text-[#819072]" />
+            <h3 className="text-xs font-semibold text-[#637057]">Little things I did for myself</h3>
+          </div>
+          <p className="mb-4 mt-1 text-[11px] text-[#929A87]">
+            Choose the moments that made space for you today.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {selfCareOptions.map((item) => {
+              const selected = selfCare.includes(item);
+
+              return (
+                <button
+                  type="button"
+                  key={item}
+                  onClick={() => toggleSelfCare(item)}
+                  aria-pressed={selected}
+                  className={`rounded-full border px-3.5 py-2 text-[11px] font-medium transition ${
+                    selected
+                      ? "border-[#AAB69B] bg-[#E4EBDD] text-[#627254]"
+                      : "border-[#DDE4D6] bg-[#FFFEFC] text-[#849078] hover:border-[#AAB69B]"
+                  }`}
+                >
+                  {selected ? "✓ " : "+ "}{item}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <label className="block space-y-2 text-xs font-semibold text-[#67584D]">
+          A note about your day
+          <textarea
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            rows={3}
+            placeholder="What would you like to remember about today?"
+            className={`${inputStyle} resize-y`}
+          />
+        </label>
+
+        {message && (
+          <p role="status" className="rounded-xl bg-[#EEF3E9] px-4 py-3 text-xs font-medium text-[#687B5E]">
+            {message}
+          </p>
+        )}
+
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            className="rounded-full bg-[#8B987D] px-6 py-3 text-xs font-semibold text-white shadow-sm transition hover:bg-[#77866A]"
+          >
+            Save daily check-in
+          </button>
+        </div>
+      </form>
+
+      {/* Trends */}
+      <div className={`${cardStyle} p-5 sm:p-7`}>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="flex items-center gap-2 text-[#9B806D]">
+              <Activity size={17} />
+              <span className="text-[10px] font-bold uppercase tracking-[0.18em]">Your patterns</span>
+            </div>
+            <h2 className="mt-2 font-serif text-2xl font-medium text-[#57483F]">
+              Wellness trends
+            </h2>
+            <p className="mt-1 text-xs text-[#9A8D81]">
+              Insights from the check-ins you have recorded.
+            </p>
+          </div>
+
+          <div className="flex rounded-full border border-[#EAE0D6] bg-[#F9F5EF] p-1">
+            <button
+              type="button"
+              onClick={() => setTrendPeriod("week")}
+              className={`rounded-full px-4 py-2 text-[11px] font-semibold transition ${
+                trendPeriod === "week" ? "bg-white text-[#806C59] shadow-sm" : "text-[#A3988D]"
+              }`}
+            >
+              Weekly
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrendPeriod("month")}
+              className={`rounded-full px-4 py-2 text-[11px] font-semibold transition ${
+                trendPeriod === "month" ? "bg-white text-[#806C59] shadow-sm" : "text-[#A3988D]"
+              }`}
+            >
+              Monthly
+            </button>
+          </div>
+        </div>
+
+        {periodEntries.length === 0 ? (
+          <div className="mt-6 rounded-2xl border border-dashed border-[#DED5C9] bg-[#FBF9F5] px-5 py-10 text-center">
+            <Leaf size={24} className="mx-auto text-[#9BA78D]" />
+            <p className="mt-3 text-sm font-semibold text-[#75685D]">Your trends will grow here</p>
+            <p className="mt-1 text-xs text-[#A3988D]">
+              Save a check-in to start seeing your real wellness patterns.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-6">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {[
+                { label: "Average energy", value: `${averageEnergy.toFixed(1)} / 5`, width: (averageEnergy / 5) * 100, color: "bg-[#91A184]" },
+                { label: "Average sleep", value: `${averageSleep.toFixed(1)} hrs`, width: (averageSleep / maxSleep) * 100, color: "bg-[#C6A68F]" },
+                { label: "Average hydration", value: `${averageWater.toFixed(1)} glasses`, width: (averageWater / maxWater) * 100, color: "bg-[#8DAFA7]" },
+              ].map((item) => (
+                <div key={item.label} className="rounded-2xl bg-[#FAF7F2] p-4">
+                  <p className="text-[11px] text-[#948679]">{item.label}</p>
+                  <p className="mt-2 text-xl font-semibold text-[#5B4E43]">{item.value}</p>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[#EDE6DC]">
+                    <div className={`h-full rounded-full ${item.color}`} style={{ width: `${Math.min(100, Math.max(0, item.width))}%` }} />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-[#67584D]">Energy across recorded days</h3>
+                <span className="text-[10px] text-[#A3988D]">Scale: 1–5</span>
+              </div>
+
+              <div className="flex min-h-[150px] items-end gap-2 overflow-x-auto rounded-2xl bg-[#FAF8F4] px-4 pb-3 pt-5">
+                {periodEntries.map((entry) => (
+                  <div key={entry.id} className="flex min-w-[34px] flex-1 flex-col items-center justify-end gap-2">
+                    <span className="text-[10px] font-semibold text-[#817467]">{entry.energy}</span>
+                    <div className="flex h-[92px] w-full items-end rounded-t-lg bg-[#EDE9E0]">
+                      <div
+                        className="w-full rounded-t-lg bg-gradient-to-t from-[#879477] to-[#B8C4A8]"
+                        style={{ height: `${(entry.energy / maxEnergy) * 100}%` }}
+                        title={`${displayDate(entry.date)}: energy ${entry.energy}/5`}
+                      />
+                    </div>
+                    <span className="text-[9px] text-[#A3988D]">
+                      {new Date(`${entry.date}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "short" })}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <h3 className="mb-3 text-xs font-semibold text-[#67584D]">Mood patterns</h3>
+              <div className="space-y-3">
+                {moodCounts.filter((item) => item.count > 0).map((item) => (
+                  <div key={item.label} className="flex items-center gap-3">
+                    <span className="w-7 text-lg">{item.emoji}</span>
+                    <span className="w-20 text-[11px] text-[#817467]">{item.label}</span>
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-[#F0EBE4]">
+                      <div
+                        className="h-full rounded-full bg-[#C7A79A]"
+                        style={{ width: `${(item.count / periodEntries.length) * 100}%` }}
+                      />
+                    </div>
+                    <span className="w-6 text-right text-[10px] text-[#948679]">{item.count}</span>
+                  </div>
+                ))}
+              </div>
+              {strongestMood && strongestMood.count > 0 && (
+                <p className="mt-4 text-[11px] text-[#8B7D70]">
+                  Most recorded mood: <span className="font-semibold text-[#98756D]">{strongestMood.emoji} {strongestMood.label}</span>
+                </p>
+              )}
+            </div>
+
+            <p className="text-[10px] text-[#A3988D]">
+              Based on {periodEntries.length} recorded {periodEntries.length === 1 ? "check-in" : "check-ins"} in this period. Unrecorded days are not counted.
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* Journal form */}
+      {showJournal && (
+        <form onSubmit={saveJournal} className={`${cardStyle} space-y-4 p-5 sm:p-7`}>
+          <div className="flex items-center justify-between gap-3 border-b border-[#EEE5DC] pb-4">
+            <div>
+              <div className="flex items-center gap-2 text-[#A77C75]">
+                <BookHeart size={17} />
+                <span className="text-[10px] font-bold uppercase tracking-[0.18em]">Personal reflections</span>
+              </div>
+              <h2 className="mt-2 font-serif text-2xl font-medium text-[#57483F]">
+                Journal and reflection
+              </h2>
+              <p className="mt-1 text-xs text-[#9A8D81]">A quiet place for your thoughts.</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowJournal(false)}
+              aria-label="Close journal form"
+              className="rounded-full border border-[#EAE0D6] p-2 text-[#928477] transition hover:bg-[#F8F2EC]"
+            >
+              <X size={17} />
+            </button>
+          </div>
+
+          <input
+            value={journalTitle}
+            onChange={(event) => setJournalTitle(event.target.value)}
+            placeholder="Give this entry a title"
+            required
+            className={inputStyle}
+          />
+          <textarea
+            value={journalContent}
+            onChange={(event) => setJournalContent(event.target.value)}
+            placeholder="Write about your day, a win, a challenge or something you're grateful for..."
+            rows={6}
+            required
+            className={`${inputStyle} resize-y`}
+          />
+          <input
+            value={journalTags}
+            onChange={(event) => setJournalTags(event.target.value)}
+            placeholder="Tags separated by commas (e.g. gratitude, growth)"
+            className={inputStyle}
+          />
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              className="rounded-full bg-[#A77C75] px-6 py-3 text-xs font-semibold text-white transition hover:bg-[#916B65]"
+            >
+              Save journal entry
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Check-in history */}
+      <div className={`${cardStyle} p-5 sm:p-7`}>
+        <div className="flex items-center gap-3 border-b border-[#EEE5DC] pb-4">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#F5E9E4] text-[#A77C75]">
+            <Heart size={18} />
+          </span>
+          <div>
+            <h2 className="font-serif text-xl font-medium text-[#57483F]">Your recent check-ins</h2>
+            <p className="mt-1 text-[11px] text-[#9A8D81]">Your recorded wellbeing history.</p>
+          </div>
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {entries.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#A3988D]">
+              Your wellness history will appear here after your first check-in.
+            </p>
+          ) : [...entries].sort((a, b) => b.date.localeCompare(a.date)).map((entry) => (
+            <div key={entry.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#EEE5DC] bg-[#FFFEFC] p-4 transition hover:bg-[#FBF8F3]">
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#F5E9E4] text-xl">
+                {moods.find((item) => item.label === entry.mood)?.emoji ?? "🌸"}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-[#63554A]">
+                  {entry.mood} <span className="font-normal text-[#A3988D]">· {displayDate(entry.date)}</span>
+                </p>
+                <p className="mt-1 text-[10px] leading-5 text-[#95887B]">
+                  Energy {entry.energy}/5 · Sleep {entry.sleepHours}h · Water {entry.waterGlasses} glasses · Movement {entry.activityMinutes ?? 0} min
+                </p>
+                {entry.selfCareActivities && entry.selfCareActivities.length > 0 && (
+                  <p className="mt-1 text-[10px] text-[#849078]">
+                    Self-care: {entry.selfCareActivities.join(", ")}
+                  </p>
+                )}
+                {entry.notes && <p className="mt-2 text-xs leading-5 text-[#817467]">{entry.notes}</p>}
+              </div>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => changeDate(entry.date)}
+                  aria-label="Edit check-in"
+                  className="rounded-full p-2 text-[#98836F] transition hover:bg-[#F3EDE5]"
+                >
+                  <Pencil size={14} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteEntry(entry.id)}
+                  aria-label="Delete check-in"
+                  className="rounded-full p-2 text-[#B88982] transition hover:bg-[#F8EAE7]"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Journal history */}
+      <div className={`${cardStyle} p-5 sm:p-7`}>
+        <div className="flex items-center justify-between gap-3 border-b border-[#EEE5DC] pb-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF1E8] text-[#829174]">
+              <BookHeart size={18} />
+            </span>
+            <div>
+              <h2 className="font-serif text-xl font-medium text-[#57483F]">Journal entries</h2>
+              <p className="mt-1 text-[11px] text-[#9A8D81]">Thoughts, memories and little victories.</p>
+            </div>
+          </div>
+          {!showJournal && (
+            <button
+              type="button"
+              onClick={() => setShowJournal(true)}
+              className="flex items-center gap-1.5 rounded-full border border-[#DDE4D6] bg-[#F5F7F0] px-3 py-2 text-[10px] font-semibold text-[#748268] transition hover:bg-[#EAF0E5]"
+            >
+              <Plus size={13} />
+              New entry
+            </button>
+          )}
+        </div>
+
+        <div className="mt-4 space-y-3">
+          {journalEntries.length === 0 ? (
+            <p className="py-8 text-center text-sm text-[#A3988D]">
+              Your reflections will be kept here when you write your first entry.
+            </p>
+          ) : [...journalEntries].sort((a, b) => b.date.localeCompare(a.date)).map((entry) => (
+            <article key={entry.id} className="rounded-2xl border border-[#EEE5DC] bg-[#FFFEFC] p-4 sm:p-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="font-serif text-lg font-medium text-[#5E4E43]">{entry.title}</h3>
+                  <p className="mt-1 text-[10px] text-[#A3988D]">{displayDate(entry.date)}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onDeleteJournal(entry.id)}
+                  aria-label="Delete journal entry"
+                  className="rounded-full p-2 text-[#B88982] transition hover:bg-[#F8EAE7]"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+              <p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-[#817467]">{entry.content}</p>
+              {entry.tags.length > 0 && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {entry.tags.map((tag, index) => (
+                    <span key={`${tag}-${index}`} className="rounded-full bg-[#EEF1E8] px-3 py-1.5 text-[10px] font-medium text-[#78866A]">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

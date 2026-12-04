@@ -1,7 +1,8 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
-import { BriefcaseBusiness, CalendarDays, CheckCircle2, Circle, Clock3, FolderKanban, ListTodo, Plus, Trash2, Users, Bell, Award, BarChart3, LayoutDashboard } from "lucide-react";
+import JournalNotesSection from "./JournalNotesSection";
+import { BriefcaseBusiness, CalendarDays, CheckCircle2, Circle, Clock3, FolderKanban, ListTodo, Plus, Trash2, Users, Bell, Award, BarChart3, LayoutDashboard, NotebookPen } from "lucide-react";
 
 type WorkRecord = {
   id: string;
@@ -32,6 +33,8 @@ const emptyData: WorkData = {
 };
 
 const sections = [
+  { label: "Daily Journal", icon: NotebookPen },
+  { label: "Notes & Documentation", icon: NotebookPen },
   { label: "Work Dashboard", icon: LayoutDashboard },
   { label: "Daily Plan", icon: CalendarDays },
   { label: "Schedule", icon: Clock3 },
@@ -282,6 +285,15 @@ export default function WorkSection() {
           </div>
         </div>
       )}
+      {section === "Daily Journal" && (
+        <JournalNotesSection workspace="Work" mode="journal" />
+      )}
+
+      {section === "Notes & Documentation" && (
+        <JournalNotesSection workspace="Work" mode="notes" />
+      )}
     </div>
   );
 }
+
+

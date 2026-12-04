@@ -1,0 +1,671 @@
+﻿"use client";
+
+import { useEffect, useState } from "react";
+import AppearanceSettings from "./AppearanceSettings";
+type Theme = "blush" | "lavender" | "champagne" | "sage";
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  Bell,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  CircleHelp,
+  Clock3,
+  Coffee,
+  Command,
+  FileText,
+  Flag,
+  Heart,
+  Home,
+  Lightbulb,
+  Menu,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Settings,
+  Sparkles,
+  Target,
+  Wallet,
+  X,
+  Zap,
+} from "lucide-react";
+
+const navigation = [
+  { label: "Overview", icon: Home },
+  { label: "Planner", icon: CalendarDays },
+  { label: "Tasks", icon: Check },
+  { label: "Goals", icon: Flag },
+  { label: "Habits", icon: Activity },
+  { label: "Finance", icon: Wallet },
+  { label: "Wellness", icon: Heart },
+  { label: "Documents", icon: FileText },
+];
+
+const initialTasks = [
+  { id: 1, title: "Review project requirements", time: "09:00 AM", done: true },
+  { id: 2, title: "Complete database exercises", time: "11:30 AM", done: false },
+  { id: 3, title: "Work on MyLifePlanner", time: "02:00 PM", done: false },
+  { id: 4, title: "Read for 30 minutes", time: "07:00 PM", done: false },
+];
+
+const habits = [
+  { name: "Read", detail: "20 min daily", progress: 80, color: "bg-violet-400" },
+  { name: "Exercise", detail: "30 min daily", progress: 60, color: "bg-teal-400" },
+  { name: "Study", detail: "1 hour daily", progress: 90, color: "bg-blue-400" },
+  { name: "Hydrate", detail: "8 glasses daily", progress: 50, color: "bg-amber-400" },
+];
+
+const goals = [
+  { title: "Master React & Next.js", category: "Learning", progress: 65, date: "Dec 20", color: "bg-violet-400" },
+  { title: "Build my personal planner", category: "Projects", progress: 45, date: "Dec 28", color: "bg-teal-400" },
+  { title: "Complete SQL practice", category: "Learning", progress: 80, date: "Dec 15", color: "bg-blue-400" },
+];
+
+const week = [
+  { day: "Mon", value: 55 },
+  { day: "Tue", value: 78 },
+  { day: "Wed", value: 90 },
+  { day: "Thu", value: 62 },
+  { day: "Fri", value: 72 },
+  { day: "Sat", value: 42 },
+  { day: "Sun", value: 30 },
+];
+
+function SectionHeading({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  action?: string;
+}) {
+  return (
+    <div className="mb-5 flex items-center justify-between gap-3">
+      <div>
+        <h2 className="text-[15px] font-bold tracking-tight text-slate-800">{title}</h2>
+        {subtitle && <p className="mt-1 text-xs text-slate-400">{subtitle}</p>}
+      </div>
+      {action && (
+        <button className="text-xs font-semibold text-violet-600 transition hover:text-violet-800">
+          {action}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Sidebar({
+  active,
+  setActive,
+  open,
+  close,
+}: {
+  active: string;
+  setActive: (value: string) => void;
+  open: boolean;
+  close: () => void;
+}) {
+  return (
+    <>
+      {open && (
+        <button
+          aria-label="Close navigation"
+          onClick={close}
+          className="fixed inset-0 z-40 bg-slate-900/30 lg:hidden"
+        />
+      )}
+      <aside
+        className={`fixed inset-y-0 left-0 z-50 flex w-[250px] flex-col border-r border-slate-100 bg-white px-5 py-7 transition-transform duration-300 lg:static lg:z-auto lg:translate-x-0 ${
+          open ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        <div className="mb-10 flex items-center gap-3 px-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-violet-600 text-white shadow-lg shadow-violet-200">
+            <Command size={21} strokeWidth={2.4} />
+          </div>
+          <div>
+            <p className="text-[17px] font-extrabold tracking-tight text-slate-800">
+              MyLife<span className="text-violet-600">Planner</span>
+            </p>
+            <p className="text-[10px] font-medium tracking-[0.15em] text-slate-400">
+              YOUR PERSONAL SPACE
+            </p>
+          </div>
+          <button onClick={close} className="ml-auto text-slate-400 lg:hidden" aria-label="Close menu">
+            <X size={20} />
+          </button>
+        </div>
+
+        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          Workspace
+        </p>
+        <nav className="space-y-1">
+          {navigation.map(({ label, icon: Icon }) => (
+            <button
+              key={label}
+              onClick={() => {
+                setActive(label);
+                close();
+              }}
+              className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[13px] font-semibold transition ${
+                active === label
+                  ? "bg-violet-50 text-violet-700"
+                  : "text-slate-500 hover:bg-slate-50 hover:text-slate-800"
+              }`}
+            >
+              <Icon size={18} strokeWidth={1.9} />
+              {label}
+              {label === "Tasks" && (
+                <span className="ml-auto rounded-full bg-violet-100 px-2 py-0.5 text-[10px] text-violet-700">
+                  4
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
+
+        <p className="mb-3 mt-9 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+          Personal
+        </p>
+        <nav className="space-y-1">
+          <button
+            onClick={() => setActive("AI Assistant")}
+            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[13px] font-semibold transition ${
+              active === "AI Assistant" ? "bg-violet-50 text-violet-700" : "text-slate-500 hover:bg-slate-50"
+            }`}
+          >
+            <Sparkles size={18} />
+            AI Assistant
+            <span className="ml-auto rounded-md bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-700">NEW</span>
+          </button>
+          <button
+            onClick={() => setActive("Settings")}
+            className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-left text-[13px] font-semibold transition ${
+              active === "Settings" ? "bg-violet-50 text-violet-700" : "text-slate-500 hover:bg-slate-50"
+            }`}
+          >
+            <Settings size={18} />
+            Settings
+          </button>
+        </nav>
+
+        <div className="mt-auto rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 p-4">
+          <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-violet-600 shadow-sm">
+            <Lightbulb size={18} />
+          </div>
+          <p className="text-sm font-bold text-slate-800">Small steps matter.</p>
+          <p className="mt-1 text-xs leading-5 text-slate-500">
+            Every productive day brings you closer to your goals.
+          </p>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white">
+            <div className="h-full w-[72%] rounded-full bg-violet-400" />
+          </div>
+          <p className="mt-2 text-[10px] font-semibold text-violet-600">Keep your momentum going</p>
+        </div>
+
+        <div className="mt-5 flex items-center gap-3 border-t border-slate-100 pt-5">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-violet-200 to-indigo-200 text-sm font-bold text-violet-800">
+            J
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-xs font-bold text-slate-800">My Profile</p>
+            <p className="text-[10px] text-slate-400">Personal workspace</p>
+          </div>
+          <MoreHorizontal size={18} className="text-slate-400" />
+        </div>
+      </aside>
+    </>
+  );
+}
+
+function Topbar({
+  onMenu,
+  search,
+  setSearch,
+}: {
+  onMenu: () => void;
+  search: string;
+  setSearch: (value: string) => void;
+}) {
+  return (
+    <header className="sticky top-0 z-30 flex h-[76px] items-center justify-between gap-4 border-b border-slate-100 bg-white/90 px-5 backdrop-blur-xl md:px-8">
+      <div className="flex min-w-0 items-center gap-3">
+        <button onClick={onMenu} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 lg:hidden" aria-label="Open navigation">
+          <Menu size={21} />
+        </button>
+        <div className="relative hidden w-full max-w-[340px] sm:block">
+          <Search size={17} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search anything..."
+            className="h-10 w-full rounded-xl border border-slate-100 bg-slate-50 pl-10 pr-4 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-violet-200 focus:bg-white"
+          />
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[9px] text-slate-400">Ã¢Å’Ëœ K</span>
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="hidden text-xs font-medium text-slate-400 md:block">Wednesday, December 2, 2026</span>
+        <button aria-label="Notifications" className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-slate-100 text-slate-500 transition hover:bg-slate-50">
+          <Bell size={18} />
+          <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full border-2 border-white bg-rose-400" />
+        </button>
+        <button className="flex h-10 items-center gap-2 rounded-xl bg-violet-600 px-4 text-xs font-semibold text-white shadow-md shadow-violet-200 transition hover:bg-violet-700">
+          <Plus size={16} />
+          <span className="hidden sm:inline">New task</span>
+        </button>
+      </div>
+    </header>
+  );
+}
+
+function WelcomeBanner() {
+  return (
+    <section className="relative isolate overflow-hidden rounded-[24px] bg-gradient-to-r from-[#7768d9] via-[#8a7de0] to-[#a39be9] px-6 py-7 text-white shadow-sm md:px-9 md:py-8">
+      <div className="absolute -right-10 -top-24 -z-10 h-72 w-72 rounded-full border-[35px] border-white/10" />
+      <div className="absolute right-36 top-16 -z-10 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
+      <div className="absolute -bottom-20 right-20 -z-10 h-48 w-48 rounded-full bg-indigo-300/30 blur-3xl" />
+      <div className="max-w-xl">
+        <span className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 text-[10px] font-semibold tracking-wide text-white/90">
+          <Sparkles size={12} /> YOUR DAY, YOUR WAY
+        </span>
+        <h1 className="mt-4 text-2xl font-bold tracking-tight md:text-[30px]">
+          Good afternoon!
+        </h1>
+        <p className="mt-2 max-w-md text-xs leading-6 text-white/80 md:text-sm">
+          Make today count. A little progress each day adds up to remarkable results.
+          Let&apos;s make your plans happen.
+        </p>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <button className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-violet-700 shadow-sm transition hover:bg-violet-50">
+            View my planner
+          </button>
+          <span className="flex items-center gap-1.5 text-[11px] font-medium text-white/80">
+            <Zap size={14} /> You&apos;re building great momentum
+          </span>
+        </div>
+      </div>
+      <div className="absolute bottom-0 right-5 hidden h-full w-[34%] items-end justify-center md:flex">
+        <div className="relative mb-[-25px] flex h-44 w-44 items-center justify-center rounded-t-full bg-white/10">
+          <div className="flex h-28 w-28 items-center justify-center rounded-full border border-white/25 bg-white/10">
+            <Target size={54} strokeWidth={1.1} className="text-white/90" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function FocusCard({
+  tasks,
+  toggleTask,
+}: {
+  tasks: typeof initialTasks;
+  toggleTask: (id: number) => void;
+}) {
+  const completed = tasks.filter((task) => task.done).length;
+
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="Today's Focus" subtitle={`${completed} of ${tasks.length} tasks completed`} action="View all" />
+      <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+        <div
+          className="h-full rounded-full bg-violet-500 transition-all duration-300"
+          style={{ width: `${(completed / tasks.length) * 100}%` }}
+        />
+      </div>
+      <div className="space-y-2">
+        {tasks.map((task) => (
+          <button
+            key={task.id}
+            onClick={() => toggleTask(task.id)}
+            className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition hover:bg-slate-50"
+          >
+            <span className={`flex h-[19px] w-[19px] shrink-0 items-center justify-center rounded-md border transition ${
+              task.done ? "border-violet-500 bg-violet-500 text-white" : "border-slate-300 bg-white text-transparent"
+            }`}>
+              <Check size={12} strokeWidth={3} />
+            </span>
+            <span className={`min-w-0 flex-1 text-xs font-medium ${
+              task.done ? "text-slate-400 line-through" : "text-slate-700"
+            }`}>{task.title}</span>
+            <span className="flex shrink-0 items-center gap-1 text-[10px] text-slate-400">
+              <Clock3 size={12} /> {task.time}
+            </span>
+          </button>
+        ))}
+      </div>
+      <button className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-200 py-3 text-xs font-semibold text-violet-600 transition hover:border-violet-200 hover:bg-violet-50">
+        <Plus size={15} /> Add a task
+      </button>
+    </section>
+  );
+}
+
+function HabitCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="Habit Tracker" subtitle="Your daily routines" action="See all" />
+      <div className="grid grid-cols-2 gap-x-3 gap-y-6">
+        {habits.map((habit) => (
+          <div key={habit.name} className="flex flex-col items-center">
+            <div
+              className="relative flex h-[82px] w-[82px] items-center justify-center rounded-full"
+              style={{
+                background: `conic-gradient(var(--habit-color) ${habit.progress * 3.6}deg, #f1f2f7 0deg)`,
+                ["--habit-color" as string]: habit.color === "bg-violet-400" ? "#a78bfa" : habit.color === "bg-teal-400" ? "#2dd4bf" : habit.color === "bg-blue-400" ? "#60a5fa" : "#fbbf24",
+              }}
+            >
+              <div className="flex h-[66px] w-[66px] items-center justify-center rounded-full bg-white text-sm font-bold text-slate-700">
+                {habit.progress}%
+              </div>
+            </div>
+            <p className="mt-2 text-xs font-bold text-slate-700">{habit.name}</p>
+            <p className="mt-0.5 text-[10px] text-slate-400">{habit.detail}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function FinanceCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="Monthly Budget" subtitle="December overview" action="Details" />
+      <div className="rounded-2xl bg-gradient-to-br from-[#eef0ff] to-[#f5f1ff] p-4">
+        <p className="text-[10px] font-semibold text-slate-500">Total monthly budget</p>
+        <p className="mt-1 text-[26px] font-extrabold tracking-tight text-slate-800">KSh 45,000</p>
+        <div className="mt-4 flex items-center justify-between text-[10px]">
+          <span className="font-semibold text-slate-600">KSh 28,500 spent</span>
+          <span className="font-bold text-violet-700">63%</span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+          <div className="h-full w-[63%] rounded-full bg-violet-500" />
+        </div>
+        <p className="mt-2 text-[10px] text-slate-500">KSh 16,500 remaining</p>
+      </div>
+      <div className="mt-5 space-y-4">
+        {[
+          { label: "Essentials", amount: "KSh 15,000", percent: 75, color: "bg-violet-400" },
+          { label: "Lifestyle", amount: "KSh 8,500", percent: 55, color: "bg-teal-400" },
+          { label: "Savings", amount: "KSh 5,000", percent: 40, color: "bg-amber-400" },
+        ].map((item) => (
+          <div key={item.label}>
+            <div className="mb-1.5 flex justify-between text-[11px]">
+              <span className="font-semibold text-slate-600">{item.label}</span>
+              <span className="text-slate-400">{item.amount}</span>
+            </div>
+            <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className={`h-full rounded-full ${item.color}`} style={{ width: `${item.percent}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function GoalsCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="Upcoming Goals" subtitle="Keep moving forward" action="All goals" />
+      <div className="space-y-5">
+        {goals.map((goal) => (
+          <div key={goal.title}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-700">{goal.title}</p>
+                <p className="mt-1 text-[10px] text-slate-400">{goal.category} Ã‚Â· Due {goal.date}</p>
+              </div>
+              <span className="text-xs font-bold text-slate-600">{goal.progress}%</span>
+            </div>
+            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className={`h-full rounded-full ${goal.color}`} style={{ width: `${goal.progress}%` }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RecommendationsCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="AI Recommendations" subtitle="A little guidance for your day" />
+      <div className="space-y-3">
+        <div className="rounded-xl bg-violet-50 p-3.5">
+          <div className="flex items-center gap-2 text-violet-700">
+            <Zap size={15} />
+            <span className="text-[11px] font-bold">Focus suggestion</span>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-slate-600">
+            Try a 25-minute focus session for your database exercises.
+          </p>
+        </div>
+        <div className="rounded-xl bg-teal-50 p-3.5">
+          <div className="flex items-center gap-2 text-teal-700">
+            <Coffee size={15} />
+            <span className="text-[11px] font-bold">Wellness reminder</span>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-slate-600">
+            Take a short break and remember to stay hydrated.
+          </p>
+        </div>
+      </div>
+      <button className="mt-4 flex items-center gap-2 text-xs font-semibold text-violet-600 hover:text-violet-800">
+        Explore recommendations <ArrowRight size={14} />
+      </button>
+    </section>
+  );
+}
+
+function DocumentsCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="Recent Documents" subtitle="Your recently accessed files" action="View all" />
+      <div className="space-y-3">
+        {[
+          { title: "Weekly study plan", type: "PDF document", color: "bg-rose-50 text-rose-500" },
+          { title: "Project notes", type: "Text document", color: "bg-blue-50 text-blue-500" },
+          { title: "December goals", type: "PDF document", color: "bg-violet-50 text-violet-500" },
+        ].map((doc) => (
+          <div key={doc.title} className="flex items-center gap-3">
+            <div className={`flex h-9 w-9 items-center justify-center rounded-xl ${doc.color}`}>
+              <FileText size={17} />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-bold text-slate-700">{doc.title}</p>
+              <p className="mt-0.5 text-[10px] text-slate-400">{doc.type}</p>
+            </div>
+            <MoreHorizontal size={17} className="text-slate-400" />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function ProductivityCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="This Week" subtitle="Your productivity overview" action="This month" />
+      <div className="mb-5 flex items-end justify-between">
+        <div>
+          <p className="text-[27px] font-extrabold tracking-tight text-slate-800">76%</p>
+          <p className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-emerald-600">
+            <ArrowUpRight size={13} /> 12% from last week
+          </p>
+        </div>
+        <span className="rounded-lg bg-violet-50 px-2.5 py-1.5 text-[10px] font-semibold text-violet-600">Weekly average</span>
+      </div>
+      <div className="flex h-[132px] items-end justify-between gap-3">
+        {week.map((item) => (
+          <div key={item.day} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+            <div className="flex h-full w-full items-end overflow-hidden rounded-t-lg bg-slate-50">
+              <div
+                className={`w-full rounded-t-lg transition-all ${item.day === "Wed" ? "bg-violet-500" : "bg-violet-200"}`}
+                style={{ height: `${item.value}%` }}
+              />
+            </div>
+            <span className={`text-[10px] ${item.day === "Wed" ? "font-bold text-violet-700" : "text-slate-400"}`}>{item.day}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function WellnessCard() {
+  return (
+    <section className="dashboard-card">
+      <SectionHeading title="Wellness" subtitle="Your overall wellbeing" action="View details" />
+      <div className="flex items-center gap-5">
+        <div className="relative flex h-[104px] w-[104px] shrink-0 items-center justify-center rounded-full" style={{ background: "conic-gradient(#2dd4bf 82%, #edf5f4 0)" }}>
+          <div className="flex h-[84px] w-[84px] flex-col items-center justify-center rounded-full bg-white">
+            <span className="text-[25px] font-extrabold text-slate-800">82</span>
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-slate-400">Great</span>
+          </div>
+        </div>
+        <div className="min-w-0 flex-1 space-y-3">
+          <div>
+            <div className="mb-1 flex justify-between text-[10px]">
+              <span className="font-semibold text-slate-600">Sleep</span>
+              <span className="text-slate-400">7.5 hrs</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-100"><div className="h-full w-[78%] rounded-full bg-violet-400" /></div>
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[10px]">
+              <span className="font-semibold text-slate-600">Activity</span>
+              <span className="text-slate-400">65%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-100"><div className="h-full w-[65%] rounded-full bg-teal-400" /></div>
+          </div>
+          <div>
+            <div className="mb-1 flex justify-between text-[10px]">
+              <span className="font-semibold text-slate-600">Mindfulness</span>
+              <span className="text-slate-400">90%</span>
+            </div>
+            <div className="h-1.5 rounded-full bg-slate-100"><div className="h-full w-[90%] rounded-full bg-blue-400" /></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export default function Dashboard() {
+  const [active, setActive] = useState("Overview");
+  const [theme, setTheme] = useState<Theme>("blush");
+  const [themeReady, setThemeReady] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [tasks, setTasks] = useState(initialTasks);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem("mylifeplanner-theme");
+    if (saved === "blush" || saved === "lavender" || saved === "champagne" || saved === "sage") {
+      setTheme(saved);
+    }
+    setThemeReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!themeReady) return;
+    window.localStorage.setItem("mylifeplanner-theme", theme);
+    document.documentElement.dataset.theme = theme;
+  }, [theme, themeReady]);
+
+  function toggleTask(id: number) {
+    setTasks((current) =>
+      current.map((task) => task.id === id ? { ...task, done: !task.done } : task)
+    );
+  }
+
+  return (
+    <div data-theme={theme} className="planner-shell">
+      <div className="flex min-h-screen">
+        <Sidebar
+          active={active}
+          setActive={setActive}
+          open={menuOpen}
+          close={() => setMenuOpen(false)}
+        />
+
+        <div className="min-w-0 flex-1">
+          <Topbar
+            onMenu={() => setMenuOpen(true)}
+            search={search}
+            setSearch={setSearch}
+          />
+
+          <main className="mx-auto max-w-[1600px] px-5 py-7 md:px-8 md:py-9">
+            {active === "Settings" ? (
+              <AppearanceSettings theme={theme} setTheme={setTheme} />
+            ) : (
+            <>
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-violet-600">YOUR PERSONAL DASHBOARD</p>
+                <h1 className="mt-1 text-[23px] font-extrabold tracking-tight text-slate-800">Overview</h1>
+                <p className="mt-1 text-xs text-slate-400">Here&apos;s what&apos;s happening in your world today.</p>
+              </div>
+              <button className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-sm">
+                <CalendarDays size={15} /> Today <ChevronDown size={14} />
+              </button>
+            </div>
+
+            <WelcomeBanner />
+
+            <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+              <div className="space-y-5 xl:col-span-8">
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <FocusCard tasks={tasks} toggleTask={toggleTask} />
+                  <HabitCard />
+                </div>
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <GoalsCard />
+                  <FinanceCard />
+                </div>
+                <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                  <ProductivityCard />
+                  <WellnessCard />
+                </div>
+              </div>
+
+              <div className="space-y-5 xl:col-span-4">
+                <RecommendationsCard />
+                <DocumentsCard />
+                <div className="rounded-2xl border border-violet-100 bg-gradient-to-br from-[#f1efff] to-[#f8f7ff] p-5">
+                  <div className="flex items-center gap-2 text-violet-700">
+                    <Target size={17} />
+                    <p className="text-xs font-bold">A little reminder</p>
+                  </div>
+                  <p className="mt-3 text-sm font-semibold leading-6 text-slate-700">
+                    Progress is better than perfection.
+                  </p>
+                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                    Focus on what you can do today. Your future self will thank you.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <footer className="mt-9 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 py-5 text-[10px] text-slate-400">
+              <span>MyLifePlanner Ã‚Â· Your life, thoughtfully organized.</span>
+              <span className="flex items-center gap-1"><CircleHelp size={12} /> Made for your everyday progress</span>
+            </footer>
+            </>
+            )}
+          </main>
+        </div>
+      </div>
+    </div>
+  );
+}
+

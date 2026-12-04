@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useEffect, useState } from "react";
+import JournalNotesSection from "./JournalNotesSection";
 import {
   GraduationCap, LayoutDashboard, BookOpen, CalendarDays, Clock3,
   ClipboardList, FileCheck, NotebookPen, Target, BarChart3,
@@ -36,6 +37,8 @@ const emptyData: StudyData = {
 };
 
 const sections = [
+  { label: "Daily Journal", icon: NotebookPen },
+  { label: "Notes & Documentation", icon: NotebookPen },
   { label: "Study Dashboard", icon: LayoutDashboard },
   { label: "Courses & Subjects", icon: BookOpen },
   { label: "Study Timetable", icon: CalendarDays },
@@ -340,6 +343,14 @@ export default function StudiesSection() {
           </div>
         </div>
       )}
+      {section === "Daily Journal" && (
+        <JournalNotesSection workspace="Studies" mode="journal" />
+      )}
+
+      {section === "Notes & Documentation" && (
+        <JournalNotesSection workspace="Studies" mode="notes" />
+      )}
     </div>
   );
 }
+
