@@ -470,9 +470,9 @@ export default function WellnessSection({
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-8 sm:gap-14">
           {[
-            { label: "Sleep", value: hasData ? `${averageSleep.toFixed(1)}h` : "--", note: "of 8h goal", pct: (averageSleep / 8) * 100, color: "#D6BD91", big: false },
-            { label: "Daily wellbeing", value: hasData ? `${score}%` : "--", note: scoreLabel, pct: score, color: "#A4AD91", big: true },
-            { label: "Water", value: hasData ? averageWater.toFixed(1) : "--", note: "of 8 glasses", pct: (averageWater / 8) * 100, color: "#9DBDB4", big: false },
+            { label: "Sleep", value: hasData ? `${averageSleep.toFixed(1)}h` : "--", note: "average", pct: (averageSleep / Math.max(0.0001, maxSleep)) * 100, color: "#D6BD91", big: false },
+            { label: "Check-ins", value: String(periodEntries.length), note: trendPeriod === "week" ? "this week" : "this month", pct: periodEntries.length ? 100 : 0, color: "#A4AD91", big: true },
+            { label: "Water", value: hasData ? averageWater.toFixed(1) : "--", note: "glasses, average", pct: (averageWater / Math.max(0.0001, maxWater)) * 100, color: "#9DBDB4", big: false },
           ].map((ring) => (
             <div key={ring.label} className="flex flex-col items-center">
               <div className={`relative ${ring.big ? "h-44 w-44" : "h-28 w-28"}`}>
@@ -486,7 +486,7 @@ export default function WellnessSection({
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
                   <span className={`${ring.big ? "text-4xl" : "text-xl"} font-semibold text-[#4F443C]`}>{ring.value}</span>
-                  <span className="text-[11px] text-[#8F8378]">{ring.note}</span>
+                  <span className="text-xs text-[#8F8378]">{ring.note}</span>
                 </div>
               </div>
               <p className="mt-3 text-sm font-semibold text-[#6B5E53]">{ring.label}</p>
@@ -583,7 +583,7 @@ export default function WellnessSection({
             <div className="mt-5 grid gap-5 lg:grid-cols-2">
               <div className="rounded-2xl bg-[#F8F4EC] p-4">
                 <h3 className="text-sm font-semibold text-[#6B5E53]">Sleep (hours)</h3>
-                <svg viewBox={`0 0 ${W} ${H + 20}`} className="mt-3 w-full">
+                <svg viewBox={`0 0 ${W} ${H + 20}`} className="mx-auto mt-3 w-full max-w-[420px]">
                   {[0, 0.5, 1].map((f) => (
                     <line key={f} x1={padX} x2={W - padX} y1={H - padY - f * (H - padY * 2)} y2={H - padY - f * (H - padY * 2)} stroke="#E4DAC9" strokeWidth="1" />
                   ))}
@@ -607,11 +607,11 @@ export default function WellnessSection({
                 <div className="mt-3 flex h-[160px] items-end gap-2">
                   {days.map((d) => (
                     <div key={d.label} className="flex flex-1 flex-col items-center justify-end gap-1">
-                      <span className="text-[11px] text-[#6B5E53]">{d.move ?? ""}</span>
+                      <span className="text-xs text-[#6B5E53]">{d.move ?? ""}</span>
                       <div className="flex h-[110px] w-full items-end rounded-t-lg bg-[#EADFD2]">
                         <div className="w-full rounded-t-lg bg-[#D6BD91]" style={{ height: `${d.move ? (d.move / moveMax) * 100 : 0}%` }} />
                       </div>
-                      <span className="text-[11px] text-[#8F8378]">{d.label}</span>
+                      <span className="text-xs text-[#8F8378]">{d.label}</span>
                     </div>
                   ))}
                 </div>
@@ -690,9 +690,9 @@ export default function WellnessSection({
             <h3 className="text-sm font-semibold text-[#6B5E53]">Today&apos;s progress</h3>
             <div className="mt-3 grid gap-4 sm:grid-cols-3">
               {[
-                { label: "Self-care", value: `${selfCare.length} of ${allItems.length}`, width: Math.min(100, (selfCare.length / Math.max(1, allItems.length)) * 100), color: "bg-[#A4AD91]" },
-                { label: "Water", value: `${Number(water) || 0} of 8 glasses`, width: pct(water, 8), color: "bg-[#9DBDB4]" },
-                { label: "Movement", value: `${Number(activity) || 0} of 30 min`, width: pct(activity, 30), color: "bg-[#D6BD91]" },
+                { label: "Items ticked", value: `${selfCare.length} of ${allItems.length}`, width: allItems.length ? (selfCare.length / allItems.length) * 100 : 0, color: "bg-[#A4AD91]" },
+                { label: "Water", value: `${Number(water) || 0} glasses`, width: Number(water) > 0 ? 100 : 0, color: "bg-[#9DBDB4]" },
+                { label: "Movement", value: `${Number(activity) || 0} min`, width: Number(activity) > 0 ? 100 : 0, color: "bg-[#D6BD91]" },
               ].map((row) => (
                 <div key={row.label}>
                   <div className="flex items-center justify-between text-xs text-[#7A6D62]"><span className="font-medium">{row.label}</span><span>{row.value}</span></div>
@@ -773,7 +773,7 @@ export default function WellnessSection({
                     <div className="flex h-[96px] w-full items-end rounded-t-lg bg-[#EADFD2]">
                       <div className="w-full rounded-t-lg bg-gradient-to-t from-[#A4AD91] to-[#D6BD91]" style={{ height: `${(entry.energy / maxEnergy) * 100}%` }} title={`${displayDate(entry.date)}: energy ${entry.energy}/5`} />
                     </div>
-                    <span className="text-[11px] text-[#A0958A]">{new Date(`${entry.date}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "short" })}</span>
+                    <span className="text-xs text-[#A0958A]">{new Date(`${entry.date}T00:00:00`).toLocaleDateString("en", { day: "numeric", month: "short" })}</span>
                   </div>
                 ))}
               </div>

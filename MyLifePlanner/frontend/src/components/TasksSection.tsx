@@ -1,7 +1,10 @@
 ﻿"use client";
 
 import { useMemo, useState } from "react";
-import { Check, Circle, Clock3, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import {
+  Check, Circle, Clock3, Pencil, Plus, Search, Trash2, X,
+  CalendarDays, AlertCircle, ListTodo, CheckCircle2,
+} from "lucide-react";
 import type { PlannerTask } from "../lib/types";
 
 type Props = {
@@ -12,6 +15,15 @@ type Props = {
   onUpdate: (id: number, changes: Partial<PlannerTask>) => void;
 };
 
+type TaskFilter = "All" | "Pending" | "Completed" | "High priority" | "Today" | "Upcoming" | "Overdue";
+
+function localDateString(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 export default function TasksSection({
   tasks, onAdd, onToggle, onDelete, onUpdate,
 }: Props) {
@@ -19,19 +31,39 @@ export default function TasksSection({
   const [dueDate, setDueDate] = useState("");
   const [priority, setPriority] = useState<PlannerTask["priority"]>("Medium");
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All");
+  const [filter, setFilter] = useState<TaskFilter>("All");
   const [editing, setEditing] = useState<number | null>(null);
   const [editTitle, setEditTitle] = useState("");
+  const [editDueDate, setEditDueDate] = useState("");
+  const [editPriority, setEditPriority] = useState<PlannerTask["priority"]>("Medium");
 
-  const filteredTasks = useMemo(() => tasks.filter((task) => {
-    const matchesSearch = task.title.toLowerCase().includes(search.toLowerCase());
-    const matchesFilter =
-      filter === "All" ||
-      (filter === "Completed" && task.done) ||
-      (filter === "Pending" && !task.done) ||
-      (filter === "High priority" && task.priority === "High");
-    return matchesSearch && matchesFilter;
-  }), [tasks, search, filter]);
+  const today = localDateString();
+
+  const filteredTasks = useMemo(() => {
+    return tasks
+      .filter((task) => {
+        const matchesSearch = task.title.toLowerCase().includes(search.toLowerCase());
+        const taskDate = task.dueDate || "";
+        const matchesFilter =
+          filter === "All" ||
+          (filter === "Completed" && task.done) ||
+          (filter === "Pending" && !task.done) ||
+          (filter === "High priority" && !task.done && task.priority === "High") ||
+          (filter === "Today" && !task.done && taskDate === today) ||
+          (filter === "Upcoming" && !task.done && !!taskDate && taskDate > today) ||
+          (filter === "Overdue" && !task.done && !!taskDate && taskDate < today);
+        return matchesSearch && matchesFilter;
+      })
+      .sort((a, b) => {
+        if (a.done !== b.done) return a.done ? 1 : -1;
+        const aDate = a.dueDate || "9999-12-31";
+        const bDate = b.dueDate || "9999-12-31";
+        if (aDate !== bDate) return aDate.localeCompare(bDate);
+        const priorityRank = { High: 0, Medium: 1, Low: 2 };
+        return (priorityRank[a.priority || "Medium"] ?? 1) -
+          (priorityRank[b.priority || "Medium"] ?? 1);
+      });
+  }, [tasks, search, filter, today]);
 
   function submitTask(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,13 +74,29 @@ export default function TasksSection({
     setPriority("Medium");
   }
 
+  function startEdit(task: PlannerTask) {
+    setEditing(task.id);
+    setEditTitle(task.title);
+    setEditDueDate(task.dueDate || "");
+    setEditPriority(task.priority || "Medium");
+  }
+
   function saveEdit(id: number) {
-    if (editTitle.trim()) onUpdate(id, { title: editTitle.trim() });
+    if (editTitle.trim()) {
+      onUpdate(id, {
+        title: editTitle.trim(),
+        dueDate: editDueDate,
+        priority: editPriority,
+      });
+    }
     setEditing(null);
   }
 
   const completed = tasks.filter((task) => task.done).length;
   const pending = tasks.length - completed;
+  const overdue = tasks.filter((task) => !task.done && !!task.dueDate && task.dueDate < today).length;
+  const todayTasks = tasks.filter((task) => !task.done && task.dueDate === today).length;
+  const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0;
 
   return (
     <section className="space-y-6">
@@ -58,17 +106,51 @@ export default function TasksSection({
         <p className="mt-1 text-sm theme-muted">Plan your priorities and make progress one step at a time.</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { label: "All tasks", value: tasks.length },
-          { label: "To do", value: pending },
-          { label: "Completed", value: completed },
-        ].map((item) => (
-          <div key={item.label} className="dashboard-card rounded-2xl border p-5">
-            <p className="text-xs theme-muted">{item.label}</p>
-            <p className="mt-2 text-2xl font-extrabold">{item.value}</p>
+          { label: "All tasks", value: tasks.length, icon: ListTodo },
+          { label: "To do", value: pending, icon: Circle },
+          { label: "Completed", value: completed, icon: CheckCircle2 },
+          { label: "Overdue", value: overdue, icon: AlertCircle },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <div key={item.label} className="dashboard-card rounded-2xl border p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-xs theme-muted">{item.label}</p>
+                <Icon size={17} className="theme-muted" />
+              </div>
+              <p className="mt-2 text-2xl font-extrabold">{item.value}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="dashboard-card rounded-2xl border p-5">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold">Task progress</h2>
+            <p className="mt-1 text-xs theme-muted">{completed} of {tasks.length} tasks completed</p>
           </div>
-        ))}
+          <span className="text-lg font-extrabold theme-accent">{progress}%</span>
+        </div>
+        <div
+          className="h-2.5 overflow-hidden rounded-full bg-slate-100"
+          role="progressbar"
+          aria-label="Task completion progress"
+          aria-valuenow={progress}
+          aria-valuemin={0}
+          aria-valuemax={100}
+        >
+          <div
+            className="h-full rounded-full theme-accent-bg transition-all"
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+        <div className="mt-3 flex flex-wrap gap-4 text-xs theme-muted">
+          <span>{todayTasks} due today</span>
+          <span>{overdue} overdue</span>
+        </div>
       </div>
 
       <div className="dashboard-card rounded-2xl border p-5">
@@ -119,76 +201,133 @@ export default function TasksSection({
           </div>
           <select
             value={filter}
-            onChange={(event) => setFilter(event.target.value)}
+            onChange={(event) => setFilter(event.target.value as TaskFilter)}
             aria-label="Filter tasks"
             className="rounded-xl border bg-transparent px-3 py-3 text-sm"
           >
-            <option>All</option>
-            <option>Pending</option>
-            <option>Completed</option>
-            <option>High priority</option>
+            <option value="All">All tasks</option>
+            <option value="Pending">Pending</option>
+            <option value="Completed">Completed</option>
+            <option value="High priority">High priority</option>
+            <option value="Today">Due today</option>
+            <option value="Upcoming">Upcoming</option>
+            <option value="Overdue">Overdue</option>
           </select>
         </div>
 
         <div className="mt-5 space-y-3">
           {filteredTasks.length === 0 && (
-            <p className="py-8 text-center text-sm theme-muted">No tasks found. Add a task to get started.</p>
+            <p className="py-8 text-center text-sm theme-muted">No tasks found. Add a task or change your filters.</p>
           )}
 
-          {filteredTasks.map((task) => (
-            <div key={task.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
-              <button onClick={() => onToggle(task.id)} aria-label={task.done ? "Reopen task" : "Complete task"} className="shrink-0">
-                {task.done
-                  ? <Check size={21} className="theme-accent" />
-                  : <Circle size={21} className="theme-muted" />}
-              </button>
+          {filteredTasks.map((task) => {
+            const isOverdue = !task.done && !!task.dueDate && task.dueDate < today;
+            const isDueToday = !task.done && task.dueDate === today;
 
-              <div className="min-w-0 flex-1">
-                {editing === task.id ? (
-                  <div className="flex gap-2">
-                    <input
-                      autoFocus
-                      value={editTitle}
-                      onChange={(event) => setEditTitle(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") saveEdit(task.id);
-                        if (event.key === "Escape") setEditing(null);
-                      }}
-                      className="min-w-0 flex-1 rounded-lg border bg-transparent px-2 py-1 text-sm"
-                    />
-                    <button onClick={() => saveEdit(task.id)} aria-label="Save edit"><Check size={18} /></button>
-                    <button onClick={() => setEditing(null)} aria-label="Cancel edit"><X size={18} /></button>
-                  </div>
-                ) : (
-                  <p className={`break-words text-sm font-semibold ${task.done ? "text-slate-400 line-through" : ""}`}>
-                    {task.title}
-                  </p>
-                )}
-                <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] theme-muted">
-                  {task.dueDate && <span className="flex items-center gap-1"><Clock3 size={12} /> {task.dueDate}</span>}
-                  <span>{task.priority || "Medium"} priority</span>
+            return (
+              <div key={task.id} className="flex flex-wrap items-center gap-3 rounded-xl border p-3">
+                <button
+                  type="button"
+                  onClick={() => onToggle(task.id)}
+                  aria-label={task.done ? "Reopen task" : "Complete task"}
+                  className="shrink-0"
+                >
+                  {task.done
+                    ? <Check size={21} className="theme-accent" />
+                    : <Circle size={21} className="theme-muted" />}
+                </button>
+
+                <div className="min-w-0 flex-1">
+                  {editing === task.id ? (
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <input
+                        autoFocus
+                        value={editTitle}
+                        onChange={(event) => setEditTitle(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") saveEdit(task.id);
+                          if (event.key === "Escape") setEditing(null);
+                        }}
+                        aria-label="Edit task title"
+                        className="min-w-0 rounded-lg border bg-transparent px-2 py-2 text-sm sm:col-span-2"
+                      />
+                      <input
+                        type="date"
+                        value={editDueDate}
+                        onChange={(event) => setEditDueDate(event.target.value)}
+                        aria-label="Edit due date"
+                        className="rounded-lg border bg-transparent px-2 py-2 text-sm"
+                      />
+                      <select
+                        value={editPriority}
+                        onChange={(event) => setEditPriority(event.target.value as PlannerTask["priority"])}
+                        aria-label="Edit priority"
+                        className="rounded-lg border bg-transparent px-2 py-2 text-sm"
+                      >
+                        <option value="Low">Low priority</option>
+                        <option value="Medium">Medium priority</option>
+                        <option value="High">High priority</option>
+                      </select>
+                      <div className="flex items-center gap-2 sm:col-span-2">
+                        <button
+                          type="button"
+                          onClick={() => saveEdit(task.id)}
+                          className="flex items-center gap-1 rounded-lg px-3 py-2 text-xs font-semibold text-white theme-accent-bg"
+                        >
+                          <Check size={15} /> Save changes
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditing(null)}
+                          className="flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold"
+                        >
+                          <X size={15} /> Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className={`break-words text-sm font-semibold ${task.done ? "text-slate-400 line-through" : ""}`}>
+                        {task.title}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] theme-muted">
+                        {task.dueDate && (
+                          <span className={`flex items-center gap-1 ${isOverdue ? "font-semibold text-rose-500" : ""}`}>
+                            <Clock3 size={12} />
+                            {task.dueDate}
+                            {isOverdue && " · Overdue"}
+                            {isDueToday && " · Due today"}
+                          </span>
+                        )}
+                        <span>{task.priority || "Medium"} priority</span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(task)}
+                    aria-label="Edit task"
+                    className="rounded-lg p-2 theme-muted hover:bg-black/5"
+                  >
+                    <Pencil size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (window.confirm("Delete this task?")) onDelete(task.id);
+                    }}
+                    aria-label="Delete task"
+                    className="rounded-lg p-2 text-rose-500 hover:bg-rose-50"
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => {
-                    setEditing(task.id);
-                    setEditTitle(task.title);
-                  }}
-                  aria-label="Edit task"
-                  className="rounded-lg p-2 theme-muted hover:bg-black/5"
-                ><Pencil size={15} /></button>
-                <button
-                  onClick={() => {
-                    if (window.confirm("Delete this task?")) onDelete(task.id);
-                  }}
-                  aria-label="Delete task"
-                  className="rounded-lg p-2 text-rose-500 hover:bg-rose-50"
-                ><Trash2 size={15} /></button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

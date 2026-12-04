@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useRef, useState } from "react";
 import AppearanceSettings from "./AppearanceSettings";
@@ -9,6 +9,8 @@ import HabitsSection from "./HabitsSection";
 import FinanceSection from "./FinanceSection";
 import WellnessSection from "./WellnessSection";
 import DocumentsSection from "./DocumentsSection";
+import WorkSection from "./WorkSection";
+import StudiesSection from "./StudiesSection";
 import { usePlannerData } from "../lib/usePlannerData";
 import { readStored, writeStored } from "../lib/storage";
 import type { PlannerTask, PlannerEvent, PlannerGoal, PlannerHabit, ScheduleBlock, FinanceEntry, FinanceBudget, WellnessEntry, JournalEntry } from "../lib/types";
@@ -17,6 +19,8 @@ import {
   Activity,
   ArrowRight,
   ArrowUpRight,
+  BriefcaseBusiness,
+  GraduationCap,
   Bell,
   CalendarDays,
   Check,
@@ -47,6 +51,8 @@ import {
 const navigation = [
   { label: "Overview", icon: Home },
   { label: "Planner", icon: CalendarDays },
+  { label: "Work", icon: BriefcaseBusiness },
+  { label: "Studies", icon: GraduationCap },
   { label: "Tasks", icon: ListTodo },
   { label: "Goals", icon: Flag },
   { label: "Habits", icon: Activity },
@@ -200,11 +206,13 @@ function Sidebar({
   setActive,
   open,
   close,
+  pendingTaskCount,
 }: {
   active: string;
   setActive: (value: string) => void;
   open: boolean;
   close: () => void;
+  pendingTaskCount: number;
 }) {
   return (
     <>
@@ -256,9 +264,9 @@ function Sidebar({
             >
               <Icon size={18} strokeWidth={1.9} />
               {label}
-              {label === "Tasks" && (
+              {label === "Tasks" && pendingTaskCount > 0 && (
                 <span className="ml-auto rounded-full bg-violet-100 px-2 py-0.5 text-[10px] text-violet-700">
-                  4
+                  {pendingTaskCount}
                 </span>
               )}
             </button>
@@ -563,11 +571,10 @@ function WelcomeBanner({ onViewPlanner }: { onViewPlanner: () => void }) {
           <Sparkles size={12} /> YOUR DAY, YOUR WAY
         </span>
         <h1 className="mt-4 text-2xl font-bold tracking-tight md:text-[30px]">
-          Good afternoon!
+          HELLO JAJA!
         </h1>
         <p className="mt-2 max-w-md text-xs leading-6 text-white/80 md:text-sm">
-          Make today count. A little progress each day adds up to remarkable results.
-          Let&apos;s make your plans happen.
+          Your personal space for planning, productivity, and progress.
         </p>
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="button" onClick={onViewPlanner} className="rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-violet-700 shadow-sm transition hover:bg-violet-50">
@@ -1282,6 +1289,7 @@ export default function Dashboard() {
           setActive={setActive}
           open={menuOpen}
           close={() => setMenuOpen(false)}
+          pendingTaskCount={tasks.filter((task) => !task.done).length}
         />
 
         <div className="min-w-0 flex-1">
@@ -1343,7 +1351,11 @@ export default function Dashboard() {
               />
             ) : active === "Documents" ? (
               <DocumentsSection documents={data.documents} onUpdate={(change) => updateData("documents", change)} />
-            ) : active === "Tasks" ? (
+            ) : active === "Work" ? (
+      <WorkSection />
+    ) : active === "Studies" ? (
+      <StudiesSection />
+    ) : active === "Tasks" ? (
               <TasksSection
                 tasks={tasks}
                 onAdd={addTask}
@@ -1410,6 +1422,16 @@ export default function Dashboard() {
     </div>
   );
 }
+
+
+
+
+
+
+
+
+
+
 
 
 

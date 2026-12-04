@@ -25,6 +25,8 @@ fun main() {
         return
     }
 
+    migrateLegacyTimes(tasks)
+
     println("=== MY LIFE PLANNER ===")
     println("Type a task to capture it immediately.")
     println("Commands:")
@@ -75,8 +77,22 @@ fun main() {
                     println("That task is already in today's plan.")
                     false
                 } else {
-                    updated.add(Task(name = input))
-                    true
+                    val extractedTime = Regex("""\b([01]\d|2[0-3]):[0-5]\d\b""")
+                        .find(input)
+                        ?.value ?: ""
+
+                    val cleanName = Regex("""\b([01]\d|2[0-3]):[0-5]\d\b""")
+                        .replace(input, "")
+                        .replace(Regex("""\s+"""), " ")
+                        .trim()
+
+                    if (cleanName.isBlank()) {
+                        println("Please provide a task name.")
+                        false
+                    } else {
+                        updated.add(Task(name = cleanName, time = extractedTime))
+                        true
+                    }
                 }
             }
         }
@@ -165,6 +181,52 @@ fun updateTask(
     return true
 }
 
+fun migrateLegacyTimes(tasks: MutableList<Task>) {
+    val timePattern = Regex("""\b(?:[01]\d|2[0-3]):[0-5]\d\b""")
+    var changed = false
+
+    val migrated = tasks.map { task ->
+        if (task.time.isBlank()) {
+            val match = timePattern.find(task.name)
+
+            if (match != null) {
+                changed = true
+
+                task.copy(
+                    name = timePattern.replace(task.name, "")
+                        .replace(Regex("""\s+"""), " ")
+                        .trim(),
+                    time = match.value
+                )
+            } else {
+                task
+            }
+        } else {
+            val cleanedName = Regex("""\s+from\s+to$""", RegexOption.IGNORE_CASE)
+                .replace(task.name, "")
+                .trim()
+
+            if (cleanedName != task.name) {
+                changed = true
+                task.copy(name = cleanedName)
+            } else {
+                task
+            }
+        }
+    }.toMutableList()
+
+    if (changed) {
+        try {
+            saveTasks(migrated)
+            tasks.clear()
+            tasks.addAll(migrated)
+            println("Existing task times migrated successfully.")
+        } catch (error: Exception) {
+            println("Migration could not be saved: ${error.message}")
+            println("Original task data remains unchanged.")
+        }
+    }
+}
 fun showToday(tasks: List<Task>) {
     val today = LocalDate.now().toString()
     val todaysTasks = tasks.filter { it.date == today }
